@@ -244,6 +244,42 @@ public class StateMachineTests
 	}
 
 	[Test]
+	public void ThrowsAmbiguousStateConfigurationExceptionWhenConfiguringFiniteState()
+	{
+		//Arrange
+		_abcStateMachine.SetFiniteState(AbcState.B);
+
+		//Act
+		Action configure = () => _abcStateMachine.Configure(AbcState.B);
+
+		//Assert
+		configure.Should()
+		         .Throw<StateMachine<AbcState, AbcTrigger, Abc>.AmbiguousStateConfigurationException>()
+		         .WithMessage($"Multiple configurations detected for {AbcState.B} state");
+	}
+
+	[Test]
+	public async Task ExecutesAfterTransitionActionWhenDestinationIsAlreadyFinite()
+	{
+		//Arrange
+		var abc = new Abc { State = AbcState.A };
+		_abcStateMachine.SetFiniteState(AbcState.B);
+		_abcStateMachine.Configure(AbcState.A)
+		                .AddTransitionTo(AbcState.B, AbcTrigger.SetB)
+		                .AfterTransitionTo(AbcState.B, _triggerActionMock.Object);
+
+		//Act
+		await _abcStateMachine.Fire(
+			new StateMachine<AbcState, AbcTrigger, Abc>.FireByTriggerRequest(AbcTrigger.SetB, abc, CancellationToken.None));
+
+		//Assert
+		abc.State.Should().Be(AbcState.B);
+		_triggerActionMock.Verify(
+			action => action.ExecuteAsync(It.IsAny<StateMachine<AbcState, AbcTrigger, Abc>.Transition>()),
+			Times.Once);
+	}
+
+	[Test]
 	public async Task ThrowsTransitionExceptionWhenTriggerActionCatchesCommonException()
 	{
 		//Arrange
