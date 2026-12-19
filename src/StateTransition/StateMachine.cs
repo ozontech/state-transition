@@ -39,7 +39,13 @@ public abstract partial class StateMachine<TState, TTrigger, TEntity>
 	/// </returns>
 	public StateTransitionManager Configure(TState state)
 	{
-		return new(GetOrConfigure(state), GetOrConfigure, () => _defaultTransitionOptions);
+		var configuredState = GetOrConfigure(state);
+		if (configuredState.IsFinite)
+		{
+			throw new AmbiguousStateConfigurationException(state);
+		}
+
+		return new(configuredState, GetOrConfigure, () => _defaultTransitionOptions);
 	}
 
 	/// <summary>
